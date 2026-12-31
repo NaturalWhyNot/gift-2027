@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: none;
+    }
+
+    /* 3D Book Stage — pure AMOLED black */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      perspective: 2000px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    .page {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      transform-origin: left center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      will-change: transform;
+      overflow: hidden;
+    }
+
+    /* Page 2 sits cleanly underneath Page 1 and stays hidden until Page 1 actually turns */
+    .page-2 {
+      z-index: 1;
+      background: #000000;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .page-2.revealed {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .page-2.active {
+      pointer-events: auto;
+    }
+
+    .page-2-shadow {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.92) 0%,
+        rgba(0, 0, 0, 0.45) 38%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      opacity: 1;
+      pointer-events: none;
+    }
+
+    .page-2-num {
+      position: absolute;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      right: 22px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      color: rgba(255, 255, 255, 0.18);
+      pointer-events: none;
+    }
+
+    /* Page 1 sits strictly opaque on top */
+    .page-1 {
+      z-index: 2;
+      background: #000000;
+      transform: rotateY(0deg);
+    }
+
+    .page-1.animating {
+      transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page-edge-glow {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(
+        180deg,
+        rgba(92, 232, 255, 0) 0%,
+        rgba(255, 94, 196, 0.55) 35%,
+        rgba(92, 232, 255, 0.65) 65%,
+        rgba(255, 94, 196, 0) 100%
+      );
+      opacity: 0;
+      pointer-events: none;
+      z-index: 12;
+      transition: opacity 0.25s ease;
+    }
+
+    .page-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        102deg,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 110, 210, 0.06) 47%,
+        rgba(90, 232, 255, 0.08) 53%,
+        rgba(255, 255, 255, 0) 80%
+      );
+      opacity: 0;
+      z-index: 11;
+    }
+
+    /* Full-bleed AMOLED Canvas for 3D luminous symbolic flower */
+    #flowerCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000000;
+      z-index: 2;
+    }
+
+    /* Poetic inscription with inline 3D volumetric spinning pink symbolic heart */
+    .dedication {
+      position: absolute;
+      top: max(56px, calc(env(safe-area-inset-top) + 42px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 680px);
+      text-align: center;
+      z-index: 8;
+      pointer-events: none;
+      padding: 0 16px;
+      opacity: 0;
+      animation: dedicationIn 1.3s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+    }
+
+    .dedication-text {
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 500;
+      font-size: clamp(22px, 5.2vw, 34px);
+      line-height: 1.34;
+      letter-spacing: 0.015em;
+      color: rgba(255, 244, 252, 0.96);
+      text-shadow:
+        0 0 18px rgba(255, 94, 196, 0.42),
+        0 0 38px rgba(92, 226, 255, 0.18);
+    }
+
+    .dedication-name {
+      background: linear-gradient(95deg, #ff9ce0 0%, #ffffff 48%, #8cf2ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .heart-inline-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      width: clamp(44px, 9vw, 56px);
+      height: clamp(44px, 9vw, 56px);
+      margin-left: 2px;
+      margin-top: -6px;
+    }
+
+    #heart3dCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    @keyframes dedicationIn {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    /* Minimal replay button in top-right */
+    .replay-btn {
+      position: absolute;
+      top: max(16px, env(safe-area-inset-top));
+      right: 16px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      color: rgba(255, 255, 255, 0.42);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 15;
+      transition: color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+    }
+
+    .replay-btn:hover {
+      color: rgba(255, 255, 255, 0.9);
+      border-color: rgba(120, 235, 255, 0.4);
+    }
+
+    .replay-btn:active {
+      transform: scale(0.9);
+    }
+
+    /* Ultra-minimal edge chevrons */
+    .edge-chevron {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 64px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 15;
+      transition: color 0.25s ease, transform 0.25s ease;
+    }
+
+    .edge-chevron:hover {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .edge-chevron:active {
+      transform: translateY(-50%) scale(0.88);
+    }
+
+    .edge-chevron.right {
+      right: 4px;
+    }
+
+    .edge-chevron.left {
+      left: 4px;
+    }
+
+    /* Tiny minimal page indicator at top-left */
+    .page-indicator {
+      position: absolute;
+      top: max(28px, calc(env(safe-area-inset-top) + 12px));
+      left: 20px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .ind-bar {
+      height: 2px;
+      width: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      transition: width 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .ind-bar.active {
+      width: 24px;
+      background: linear-gradient(90deg, #ff5ec4, #5ce8ff);
+      box-shadow: 0 0 8px rgba(255, 94, 196, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <!-- Minimal 2-bar indicator -->
+    <div class="page-indicator" aria-hidden="true">
+      <span class="ind-bar active" id="ind1"></span>
+      <span class="ind-bar" id="ind2"></span>
+    </div>
+
+    <!-- PAGE 2: Clean pure AMOLED black empty page -->
+    <section class="page page-2" id="page2" aria-label="Страница 2">
+      <div class="page-2-shadow" id="page2Shadow"></div>
+      <button class="edge-chevron left" id="prevPageBtn" type="button" aria-label="Назад">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+      <span class="page-2-num">02</span>
+    </section>
+
+    <!-- PAGE 1: Pure AMOLED black with elevated 3D symbolic lily & dedication -->
+    <section class="page page-1" id="page1" aria-label="Страница 1">
+      <canvas id="flowerCanvas"></canvas>
+
+      <div class="dedication">
+        <p class="dedication-text">
+          Вместе уже 5 месяцев, спасибо, что ты со мной,
+          <span class="dedication-name">Кристиночка</span><span class="heart-inline-wrap" aria-hidden="true"><canvas id="heart3dCanvas"></canvas></span>
+        </p>
+      </div>
+
+      <div class="page-sheen" id="pageSheen"></div>
+      <div class="page-edge-glow" id="pageEdgeGlow"></div>
+
+      <button class="replay-btn" id="replayBtn" type="button" title="Повторить раскрытие" aria-label="Повторить раскрытие">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+
+      <button class="edge-chevron right" id="nextPageBtn" type="button" aria-label="Дальше">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. Telegram WebApp Init (pure AMOLED #000000)
+      // ============================================================
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#000000');
+          if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#000000');
+          if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+        } catch (_) {}
+      }
+
+      function haptic(style = 'light') {
+        if (tg && tg.HapticFeedback) {
+          try { tg.HapticFeedback.impactOccurred(style); } catch (_) {}
+        }
+      }
+
+      // ============================================================
+      // 2. DOM Elements
+      // ============================================================
+      const stage = document.getElementById('stage');
+      const page1 = document.getElementById('page1');
+      const page2 = document.getElementById('page2');
+      const page2Shadow = document.getElementById('page2Shadow');
+      const pageSheen = document.getElementById('pageSheen');
+      const pageEdgeGlow = document.getElementById('pageEdgeGlow');
+      const ind1 = document.getElementById('ind1');
+      const ind2 = document.getElementById('ind2');
+      const replayBtn = document.getElementById('replayBtn');
+      const nextPageBtn = document.getElementById('nextPageBtn');
+      const prevPageBtn = document.getElementById('prevPageBtn');
+      const canvas = document.getElementById('flowerCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const heartCanvas = document.getElementById('heart3dCanvas');
+      const hCtx = heartCanvas.getContext('2d');
+
+      // ============================================================
+      // 3. 3D Book Page Flip Controller (Right-to-Left)
+      // ============================================================
+      let currentPage = 1;
+      let currentAngle = 0;
+      const MAX_FLIP_ANGLE = -116;
+
+      function applyFlipAngle(angle, animate = false) {
+        currentAngle = Math.max(MAX_FLIP_ANGLE, Math.min(0, angle));
+        const progress = Math.abs(currentAngle) / Math.abs(MAX_FLIP_ANGLE);
+
+        if (animate) {
+          page1.classList.add('animating');
+          page2Shadow.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+          pageSheen.style.transition = 'opacity 0.45s ease';
+        } else {
+          page1.classList.remove('animating');
+          page2Shadow.style.transition = 'none';
+          pageSheen.style.transition = 'none';
+        }
+
+        if (progress > 0.004) {
+          page2.classList.add('revealed');
+        } else if (!animate) {
+          page2.classList.remove('revealed');
+        }
+
+        page1.style.transform = `rotateY(${currentAngle.toFixed(2)}deg)`;
+        page2Shadow.style.opacity = String(Math.max(0, 1 - progress * 1.15).toFixed(3));
+
+        const sheenAlpha = Math.sin(progress * Math.PI) * 0.9;
+        pageSheen.style.opacity = String(sheenAlpha.toFixed(3));
+        pageEdgeGlow.style.opacity = String(Math.min(1, Math.sin(progress * Math.PI) * 1.4).toFixed(3));
+      }
+
+      let hidePage2Timer = null;
+
+      function goToPage(targetPage) {
+        clearTimeout(hidePage2Timer);
+        if (targetPage === 2) {
+          currentPage = 2;
+          page2.classList.add('revealed', 'active');
+          applyFlipAngle(MAX_FLIP_ANGLE, true);
+          page1.style.pointerEvents = 'none';
+          ind1.classList.remove('active');
+          ind2.classList.add('active');
+          haptic('medium');
+        } else {
+          currentPage = 1;
+          page2.classList.remove('active');
+          applyFlipAngle(0, true);
+          page1.style.pointerEvents = 'auto';
+          ind1.classList.add('active');
+          ind2.classList.remove('active');
+          haptic('light');
+          hidePage2Timer = setTimeout(() => {
+            if (currentPage === 1 && Math.abs(currentAngle) < 0.5) {
+              page2.classList.remove('revealed');
+            }
+          }, 700);
+        }
+      }
+
+      nextPageBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goToPage(2);
+      });
+
+      prevPageBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goToPage(1);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' && currentPage === 1) goToPage(2);
+        if (e.key === 'ArrowLeft' && currentPage === 2) goToPage(1);
+      });
+
+      // ============================================================
+      // 4. Inline Volumetric 3D Rotating Pink Symbolic Heart
+      // ============================================================
+      const HEART_SYMBOLS = ['К', 'Т', '♡', '•', '+', '✦'];
+      const heartPoints = [];
+
+      function buildVolumetricHeart() {
+        heartPoints.length = 0;
+        let idx = 0;
+
+        // Parametric 3D puffy heart surface (front + back shells + rim)
+        const rings = 7;
+        for (let r = 1; r <= rings; r++) {
+          const u = r / rings; // 0 = center, 1 = outer rim
+          const steps = Math.max(10, Math.round(u * 26));
+          // Smooth pillow thickness: thickest in middle, 0 at outer rim
+          const zThick = Math.sqrt(Math.max(0, 1 - u * u)) * 0.56;
+
+          for (let i = 0; i < steps; i++) {
+            const t = (i / steps) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy =
+              13 * Math.cos(t) -
+              5 * Math.cos(2 * t) -
+              2 * Math.cos(3 * t) -
+              Math.cos(4 * t);
+
+            const nx = (hx / 17) * u;
+            const ny = ((hy + 2.2) / 17) * u;
+
+            if (r === rings) {
+              // Rim ring (z = 0)
+              heartPoints.push({
+                x: nx,
+                y: ny,
+                z: 0,
+                char: HEART_SYMBOLS[idx++ % HEART_SYMBOLS.length],
+                isEdge: true
+              });
+            } else {
+              // Front & back volumetric shells
+              heartPoints.push({
+                x: nx,
+                y: ny,
+                z: zThick,
+                char: HEART_SYMBOLS[idx++ % HEART_SYMBOLS.length],
+                isEdge: false
+              });
+              heartPoints.push({
+                x: nx,
+                y: ny,
+                z: -zThick,
+                char: HEART_SYMBOLS[idx++ % HEART_SYMBOLS.length],
+                isEdge: false
+              });
+            }
+          }
+        }
+      }
+
+      buildVolumetricHeart();
+
+      let hW = 52;
+      let hH = 52;
+
+      function resizeHeartCanvas() {
+        const rect = heartCanvas.getBoundingClientRect();
+        const hdpr = Math.min(window.devicePixelRatio || 1, 2);
+        hW = Math.max(40, Math.round(rect.width || 50));
+        hH = Math.max(40, Math.round(rect.height || 50));
+        heartCanvas.width = Math.round(hW * hdpr);
+        heartCanvas.height = Math.round(hH * hdpr);
+        hCtx.setTransform(hdpr, 0, 0, hdpr, 0, 0);
+      }
+
+      function renderVolumetricHeart(timeSec) {
+        hCtx.clearRect(0, 0, hW, hH);
+
+        const hYaw = timeSec * 1.45; // smooth continuous 360° spin
+        const hPitch = -0.22 + Math.sin(timeSec * 1.2) * 0.1;
+        const cosY = Math.cos(hYaw);
+        const sinY = Math.sin(hYaw);
+        const cosP = Math.cos(hPitch);
+        const sinP = Math.sin(hPitch);
+
+        const cx = hW * 0.5;
+        const cy = hH * 0.52;
+        const fov = hW * 1.38;
+        const camDist = 3.55;
+
+        // Soft pink volumetric aura behind the 3D heart
+        hCtx.save();
+        hCtx.globalCompositeOperation = 'lighter';
+        const aura = hCtx.createRadialGradient(cx, cy, 0, cx, cy, hW * 0.48);
+        aura.addColorStop(0, 'rgba(255, 62, 181, 0.34)');
+        aura.addColorStop(0.55, 'rgba(255, 118, 212, 0.12)');
+        aura.addColorStop(1, 'rgba(255, 62, 181, 0)');
+        hCtx.fillStyle = aura;
+        hCtx.beginPath();
+        hCtx.arc(cx, cy, hW * 0.48, 0, Math.PI * 2);
+        hCtx.fill();
+
+        const projected = [];
+        for (let i = 0; i < heartPoints.length; i++) {
+          const p = heartPoints[i];
+          const x1 = p.x * cosY - p.z * sinY;
+          const z1 = p.x * sinY + p.z * cosY;
+          const y2 = p.y * cosP - z1 * sinP;
+          const z2 = p.y * sinP + z1 * cosP;
+          const depth = camDist + z2;
+          const scale = fov / depth;
+          projected.push({
+            sx: cx + x1 * scale,
+            sy: cy - y2 * scale,
+            depth,
+            scale,
+            char: p.char,
+            isEdge: p.isEdge
+          });
+        }
+
+        projected.sort((a, b) => b.depth - a.depth);
+
+        hCtx.textAlign = 'center';
+        hCtx.textBaseline = 'middle';
+
+        for (let i = 0; i < projected.length; i++) {
+          const pt = projected[i];
+          const depthNorm = Math.max(0, Math.min(1, 1 - (pt.depth - 2.6) / 1.9));
+          const alpha = 0.28 + depthNorm * 0.72;
+          const fontSize = Math.max(4.4, (pt.isEdge ? 5.6 : 5.0) * (pt.scale / 22));
+
+          // Radiant pink gradient from deep magenta in back to luminous white-pink in front
+          const r = 255;
+          const g = Math.round(52 + depthNorm * 145);
+          const b = Math.round(168 + depthNorm * 72);
+
+          hCtx.globalAlpha = alpha;
+          hCtx.font = `700 ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          hCtx.fillStyle = `rgb(${r},${g},${b})`;
+          hCtx.fillText(pt.char, pt.sx, pt.sy);
+        }
+
+        hCtx.restore();
+      }
+
+      // ============================================================
+      // 5. Luminous 3D Symbolic Lily Engine (AMOLED #000000)
+      //    Initial view: elevated 3/4 top-down angle ("сбоку сверху вниз")
+      // ============================================================
+      const NAME_CHARS = [...'КРИСТИНАТИМОФЕЙ'];
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const flowerBounds = {
+        cx: width * 0.5,
+        cy: height * 0.56,
+        rx: Math.min(width, height) * 0.24,
+        ry: Math.min(width, height) * 0.3
+      };
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        flowerBounds.cx = width * 0.5;
+        flowerBounds.cy = height * 0.56;
+        flowerBounds.rx = Math.min(width * 0.3, 175);
+        flowerBounds.ry = Math.min(height * 0.34, 230);
+
+        resizeHeartCanvas();
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      function easeOutCubic(t) {
+        const u = 1 - clamp(t, 0, 1);
+        return 1 - u * u * u;
+      }
+
+      function mixRGB(c1, c2, t) {
+        return [
+          Math.round(lerp(c1[0], c2[0], t)),
+          Math.round(lerp(c1[1], c2[1], t)),
+          Math.round(lerp(c1[2], c2[2], t))
+        ];
+      }
+
+      const COL_WHITE_PINK = [255, 240, 252];
+      const COL_NEON_PINK  = [255, 62, 181];
+      const COL_SOFT_PINK  = [255, 138, 224];
+      const COL_VIOLET_ICE = [190, 140, 255];
+      const COL_SKY_GLOW   = [72, 224, 255];
+      const COL_ICE_CYAN   = [168, 244, 255];
+      const COL_STEM_DEEP  = [14, 188, 176];
+      const COL_STEM_GLOW  = [76, 245, 225];
+      const COL_ANTHER     = [255, 232, 248];
+
+      const particles = [];
+      const sparkles = [];
+      const ambientDust = [];
+
+      function pickGlyph(index, heartChance) {
+        const r = Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1;
+        if (r < heartChance * 0.55) return { kind: 'heart_fill', char: '' };
+        if (r < heartChance) return { kind: 'heart_outline', char: '' };
+        return { kind: 'char', char: NAME_CHARS[index % NAME_CHARS.length] };
+      }
+
+      function buildFlower() {
+        particles.length = 0;
+        sparkles.length = 0;
+        ambientDust.length = 0;
+
+        let idx = 0;
+
+        // A. Tall graceful curved stem
+        const stemSteps = 56;
+        for (let i = 0; i <= stemSteps; i++) {
+          const u = i / stemSteps;
+          const y = lerp(-2.85, -0.15, u);
+          const curveX = Math.sin(u * Math.PI * 1.08) * 0.22 - 0.05;
+          const curveZ = Math.cos(u * Math.PI * 0.85) * 0.1;
+          const radius = lerp(0.11, 0.068, u);
+          const ringCount = 5;
+
+          for (let k = 0; k < ringCount; k++) {
+            const a = (k / ringCount) * Math.PI * 2 + u * 3.8;
+            const px = curveX + Math.cos(a) * radius;
+            const pz = curveZ + Math.sin(a) * radius;
+            const col = mixRGB(COL_STEM_DEEP, COL_STEM_GLOW, u * 0.85);
+            const g = pickGlyph(idx++, 0.08);
+            particles.push({
+              type: 'stem',
+              bx: curveX, by: -2.85, bz: curveZ,
+              tx: px, ty: y, tz: pz,
+              start: u * 0.22,
+              end: u * 0.22 + 0.14,
+              color: col,
+              kind: g.kind,
+              char: g.char,
+              size: lerp(9.0, 8.0, u),
+              glow: 0.42 + u * 0.24,
+              phase: idx * 0.37
+            });
+          }
+        }
+
+        // B. Two slender glowing leaves
+        const leaves = [
+          { y0: -1.85, dir: -1, yawOff: 0.3, len: 1.55, lift: 0.68 },
+          { y0: -1.28, dir: 1,  yawOff: -0.45, len: 1.38, lift: 0.78 }
+        ];
+
+        for (const lf of leaves) {
+          const rows = 15;
+          for (let i = 1; i <= rows; i++) {
+            const u = i / rows;
+            const halfW = Math.sin(u * Math.PI) * 0.28;
+            const cols = Math.max(2, Math.round(halfW * 16));
+            for (let j = -cols; j <= cols; j++) {
+              const v = cols === 0 ? 0 : j / cols;
+              const reach = u * lf.len;
+              const arch = Math.sin(u * Math.PI * 0.82) * lf.lift - u * u * 0.28;
+              const lx = lf.dir * reach * Math.cos(lf.yawOff) - v * halfW * Math.sin(lf.yawOff);
+              const lz = lf.dir * reach * Math.sin(lf.yawOff) + v * halfW * Math.cos(lf.yawOff) + (1 - Math.abs(v)) * 0.08;
+              const ly = lf.y0 + arch;
+              const col = mixRGB(COL_STEM_DEEP, COL_SKY_GLOW, u * 0.52);
+              const g = pickGlyph(idx++, 0.12);
+              particles.push({
+                type: 'leaf',
+                bx: 0, by: lf.y0, bz: 0,
+                tx: lx, ty: ly, tz: lz,
+                start: 0.16 + u * 0.18,
+                end: 0.34 + u * 0.18,
+                color: col,
+                kind: g.kind,
+                char: g.char,
+                size: lerp(8.6, 7.4, u),
+                glow: 0.38 + u * 0.32,
+                phase: idx * 0.29
+              });
+            }
+          }
+        }
+
+        // C. 6 Lush Glowing Lily Petals
+        const petalCount = 6;
+        for (let p = 0; p < petalCount; p++) {
+          const isOuter = p % 2 === 0;
+          const baseAngle = (p / petalCount) * Math.PI * 2 + (isOuter ? 0 : 0.07);
+          const cosA = Math.cos(baseAngle);
+          const sinA = Math.sin(baseAngle);
+
+          const petalLen = isOuter ? 2.55 : 2.3;
+          const maxW = isOuter ? 0.84 : 0.72;
+          const lenSteps = 22;
+
+          for (let i = 1; i <= lenSteps; i++) {
+            const u = i / lenSteps;
+            const widthProfile = Math.sin(Math.pow(u, 0.72) * Math.PI) * maxW;
+            const widthSteps = Math.max(2, Math.round(widthProfile * 9.5));
+
+            for (let j = -widthSteps; j <= widthSteps; j++) {
+              const v = widthSteps === 0 ? 0 : j / widthSteps;
+
+              const budR = 0.08 + Math.sin(u * Math.PI) * (isOuter ? 0.38 : 0.28);
+              const budY = -0.14 + u * (isOuter ? 1.82 : 1.68);
+              const budW = v * widthProfile * 0.28;
+              const bx = cosA * budR - sinA * budW;
+              const bz = sinA * budR + cosA * budW;
+              const by = budY;
+
+              const openSpread = Math.pow(u, 0.86) * petalLen * (isOuter ? 1.0 : 0.88);
+              const openLift =
+                -0.14 +
+                Math.sin(u * Math.PI * 0.78) * (isOuter ? 1.56 : 1.72) -
+                Math.pow(Math.max(0, u - 0.56), 2.05) * (isOuter ? 2.45 : 1.75);
+              const cup = (1 - v * v) * 0.16 * Math.sin(u * Math.PI);
+              const lateral = v * widthProfile;
+
+              const tx = cosA * (openSpread + cup) - sinA * lateral;
+              const tz = sinA * (openSpread + cup) + cosA * lateral;
+              const ty = openLift + (1 - Math.abs(v)) * 0.07;
+
+              let col;
+              const edgeFactor = Math.abs(v);
+              if (u < 0.22) {
+                col = mixRGB(COL_WHITE_PINK, COL_NEON_PINK, u / 0.22);
+              } else if (u < 0.56) {
+                col = mixRGB(COL_NEON_PINK, COL_SOFT_PINK, (u - 0.22) / 0.34);
+                if (edgeFactor > 0.55) {
+                  col = mixRGB(col, COL_SKY_GLOW, (edgeFactor - 0.55) * 1.35);
+                }
+              } else if (u < 0.82) {
+                col = mixRGB(COL_SOFT_PINK, COL_VIOLET_ICE, (u - 0.56) / 0.26);
+                col = mixRGB(col, COL_SKY_GLOW, 0.45 + edgeFactor * 0.5);
+              } else {
+                col = mixRGB(COL_SKY_GLOW, COL_ICE_CYAN, (u - 0.82) / 0.18);
+              }
+
+              const delay = (isOuter ? 0.26 : 0.36) + (p * 0.024) + u * 0.14;
+              const g = pickGlyph(idx++, 0.22);
+
+              particles.push({
+                type: 'petal',
+                bx, by, bz,
+                tx, ty, tz,
+                start: delay,
+                end: delay + 0.34,
+                color: col,
+                kind: g.kind,
+                char: g.char,
+                size: lerp(10.2, 8.4, u) + (edgeFactor > 0.82 ? 0.7 : 0),
+                glow: 0.68 + (1 - u) * 0.24 + (u > 0.8 ? 0.18 : 0),
+                phase: idx * 0.19
+              });
+            }
+          }
+        }
+
+        // D. 6 Luminous Stamens
+        const stamenCount = 6;
+        for (let s = 0; s < stamenCount; s++) {
+          const a = (s / stamenCount) * Math.PI * 2 + 0.3;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const steps = 11;
+          for (let i = 1; i <= steps; i++) {
+            const u = i / steps;
+            const isTip = i >= steps - 1;
+            const r = Math.pow(u, 1.25) * 0.62;
+            const y = -0.1 + u * 1.48 - Math.pow(u, 2.3) * 0.24;
+            const g = isTip ? { kind: 'heart_fill', char: '' } : pickGlyph(idx++, 0.18);
+            particles.push({
+              type: isTip ? 'anther' : 'stamen',
+              bx: ca * r * 0.2, by: -0.1 + u * 0.9, bz: sa * r * 0.2,
+              tx: ca * r, ty: y, tz: sa * r,
+              start: 0.42 + u * 0.1,
+              end: 0.66 + u * 0.1,
+              color: isTip ? COL_ANTHER : mixRGB(COL_SOFT_PINK, COL_ICE_CYAN, u),
+              kind: g.kind,
+              char: g.char,
+              size: isTip ? 11.0 : 8.0,
+              glow: isTip ? 1.1 : 0.7,
+              phase: idx * 0.51
+            });
+          }
+        }
+
+        // E. Vector Starlight Sparkles (NO emojis)
+        const sparkTotal = 84;
+        for (let i = 0; i < sparkTotal; i++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const radius = 1.2 + Math.random() * 2.45;
+          const tx = Math.sin(phi) * Math.cos(theta) * radius;
+          const ty = Math.cos(phi) * radius * 0.86 + 0.35;
+          const tz = Math.sin(phi) * Math.sin(theta) * radius;
+
+          const colorPick = Math.random();
+          let col = COL_WHITE_PINK;
+          if (colorPick < 0.36) col = COL_NEON_PINK;
+          else if (colorPick < 0.74) col = COL_SKY_GLOW;
+
+          sparkles.push({
+            bx: (Math.random() - 0.5) * 0.28,
+            by: 0.25 + (Math.random() - 0.5) * 0.35,
+            bz: (Math.random() - 0.5) * 0.28,
+            tx, ty, tz,
+            start: 0.32 + Math.random() * 0.36,
+            end: 0.76 + Math.random() * 0.24,
+            size: 3.2 + Math.random() * 7.2,
+            isStar: Math.random() < 0.58,
+            color: col,
+            twinkleSpeed: 1.8 + Math.random() * 2.8,
+            phase: Math.random() * Math.PI * 2,
+            driftSpeed: 0.22 + Math.random() * 0.45
+          });
+        }
+
+        // F. Ambient Drifting Letters & Micro-Hearts
+        const dustTotal = 36;
+        for (let i = 0; i < dustTotal; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 1.65 + Math.random() * 2.15;
+          const g = pickGlyph(idx++, 0.3);
+          ambientDust.push({
+            x: Math.cos(a) * r,
+            y: -2.2 + Math.random() * 4.5,
+            z: Math.sin(a) * r,
+            kind: g.kind,
+            char: g.char,
+            color: Math.random() < 0.5 ? COL_SOFT_PINK : COL_SKY_GLOW,
+            size: 7.5 + Math.random() * 3.2,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.16 + Math.random() * 0.26
+          });
+        }
+      }
+
+      buildFlower();
+
+      // ============================================================
+      // 6. Crisp Vector Shapes (No OS Emojis!)
+      // ============================================================
+      function drawMiniHeart(x, y, size, filled, colorStr, alpha) {
+        const s = size * 0.52;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.48);
+        ctx.bezierCurveTo(-s * 1.15, -s * 0.18, -s * 0.72, -s * 1.12, 0, -s * 0.42);
+        ctx.bezierCurveTo(s * 0.72, -s * 1.12, s * 1.15, -s * 0.18, 0, s * 0.48);
+        ctx.closePath();
+        if (filled) {
+          ctx.fillStyle = colorStr;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = colorStr;
+          ctx.lineWidth = Math.max(0.95, size * 0.12);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawVectorStar(x, y, r, color, alpha, rot) {
+        if (alpha <= 0.015 || r <= 0.6) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+
+        const glowR = r * 2.8;
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, glowR);
+        grad.addColorStop(0, `rgba(255,255,255,${(alpha * 0.88).toFixed(3)})`);
+        grad.addColorStop(0.28, `rgba(${color[0]},${color[1]},${color[2]},${(alpha * 0.48).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${color[0]},${color[1]},${color[2]},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const inner = r * 0.16;
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(1, alpha * 1.1).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(inner, -inner, r, 0);
+        ctx.quadraticCurveTo(inner, inner, 0, r);
+        ctx.quadraticCurveTo(-inner, inner, -r, 0);
+        ctx.quadraticCurveTo(-inner, -inner, 0, -r);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawGlowingMote(x, y, r, color, alpha) {
+        if (alpha <= 0.015) return;
+        const glowR = r * 2.5;
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
+        grad.addColorStop(0, `rgba(255,255,255,${(alpha * 0.9).toFixed(3)})`);
+        grad.addColorStop(0.4, `rgba(${color[0]},${color[1]},${color[2]},${(alpha * 0.56).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${color[0]},${color[1]},${color[2]},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ============================================================
+      // 7. Unified Pointer Controller (Zero Conflict!)
+      // ============================================================
+      // Elevated 3/4 top-down initial camera angle ("сбоку сверху вниз")
+      const DEFAULT_PITCH = -0.62;
+      let yaw = -0.4;
+      let pitch = DEFAULT_PITCH;
+      let velYaw = 0;
+      let velPitch = 0;
+      const AUTO_SPIN_SPEED = 0.0046;
+
+      let activeMode = null; // 'rotate' | 'flip-to-2' | 'flip-to-1'
+      let activePointerId = null;
+      let startX = 0;
+      let startY = 0;
+      let lastX = 0;
+      let lastY = 0;
+      let pointerStartTime = 0;
+
+      function isInsideFlowerHitbox(x, y) {
+        const dx = (x - flowerBounds.cx) / flowerBounds.rx;
+        const dy = (y - flowerBounds.cy) / flowerBounds.ry;
+        return dx * dx + dy * dy <= 1.0;
+      }
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+
+        activePointerId = e.pointerId;
+        startX = lastX = e.clientX;
+        startY = lastY = e.clientY;
+        pointerStartTime = performance.now();
+
+        if (currentPage === 2) {
+          activeMode = 'flip-to-1';
+          stage.setPointerCapture(e.pointerId);
+          return;
+        }
+
+        const inRightEdgeZone = e.clientX > width * 0.74;
+        if (!inRightEdgeZone && isInsideFlowerHitbox(e.clientX, e.clientY)) {
+          activeMode = 'rotate';
+          velYaw = 0;
+          velPitch = 0;
+        } else {
+          activeMode = 'flip-to-2';
+        }
+        stage.setPointerCapture(e.pointerId);
+      });
+
+      stage.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointerId || !activeMode) return;
+
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        const totalDx = e.clientX - startX;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        if (activeMode === 'rotate') {
+          yaw += dx * 0.0095;
+          pitch = clamp(pitch + dy * 0.0075, -1.18, 1.05);
+          velYaw = dx * 0.0095;
+          velPitch = dy * 0.0075;
+        } else if (activeMode === 'flip-to-2') {
+          const progress = clamp(-totalDx / Math.min(width * 0.65, 360), 0, 1);
+          applyFlipAngle(progress * MAX_FLIP_ANGLE, false);
+        } else if (activeMode === 'flip-to-1') {
+          const progress = clamp(totalDx / Math.min(width * 0.65, 360), 0, 1);
+          applyFlipAngle(MAX_FLIP_ANGLE * (1 - progress), false);
+        }
+      });
+
+      function endPointer(e) {
+        if (e.pointerId !== activePointerId || !activeMode) return;
+
+        const totalDx = e.clientX - startX;
+        const elapsed = Math.max(1, performance.now() - pointerStartTime);
+        const velocityX = totalDx / elapsed;
+
+        if (activeMode === 'flip-to-2') {
+          const threshold = Math.min(width * 0.2, 85);
+          if (totalDx < -threshold || velocityX < -0.35) {
+            goToPage(2);
+          } else {
+            goToPage(1);
+          }
+        } else if (activeMode === 'flip-to-1') {
+          const threshold = Math.min(width * 0.2, 85);
+          if (totalDx > threshold || velocityX > 0.35) {
+            goToPage(1);
+          } else {
+            goToPage(2);
+          }
+        }
+
+        try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+        activeMode = null;
+        activePointerId = null;
+      }
+
+      stage.addEventListener('pointerup', endPointer);
+      stage.addEventListener('pointercancel', endPointer);
+
+      // ============================================================
+      // 8. Bloom Timeline & 60fps Luminous Render Loop
+      // ============================================================
+      let bloomStart = performance.now();
+      const BLOOM_DURATION = 4400;
+
+      function replayBloom() {
+        bloomStart = performance.now();
+        pitch = DEFAULT_PITCH;
+        velYaw = 0;
+        velPitch = 0;
+        haptic('light');
+      }
+
+      replayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        replayBloom();
+      });
+
+      function project3D(x, y, z, cosY, sinY, cosP, sinP, fov, camDist, cx, cy) {
+        const x1 = x * cosY - z * sinY;
+        const z1 = x * sinY + z * cosY;
+        const y2 = y * cosP - z1 * sinP;
+        const z2 = y * sinP + z1 * cosP;
+
+        const depth = camDist + z2;
+        if (depth <= 0.6) return null;
+        const scale = fov / depth;
+        return {
+          sx: cx + x1 * scale,
+          sy: cy - y2 * scale,
+          scale,
+          depth
+        };
+      }
+
+      const drawList = [];
+
+      function render(now) {
+        requestAnimationFrame(render);
+
+        if (currentPage === 2 && Math.abs(currentAngle - MAX_FLIP_ANGLE) < 0.4 && !activeMode) {
+          return;
+        }
+
+        const timeSec = now * 0.001;
+
+        // Render inline 3D volumetric pink spinning symbolic heart
+        renderVolumetricHeart(timeSec);
+
+        // Pure AMOLED #000000 clear
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        const elapsed = now - bloomStart;
+        const t = clamp(elapsed / BLOOM_DURATION, 0, 1);
+
+        if (activeMode !== 'rotate') {
+          yaw += AUTO_SPIN_SPEED + velYaw;
+          pitch = clamp(pitch + velPitch, -1.18, 1.05);
+          velYaw *= 0.93;
+          velPitch *= 0.91;
+        }
+
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch);
+        const sinP = Math.sin(pitch);
+
+        const minDim = Math.min(width, height);
+        const fov = minDim * 1.04;
+        const camDist = 7.5;
+        const cx = width * 0.5;
+        const cy = height * 0.57;
+
+        // Localized additive glow emitted by the flower itself
+        const auraStrength = smoothstep(0.12, 0.85, t);
+        if (auraStrength > 0.01) {
+          const coreProj = project3D(0, 0.35, 0, cosY, sinY, cosP, sinP, fov, camDist, cx, cy);
+          if (coreProj) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const pulse = 0.93 + Math.sin(timeSec * 2.1) * 0.07;
+            const rOuter = minDim * 0.32 * auraStrength * pulse;
+            const g1 = ctx.createRadialGradient(coreProj.sx, coreProj.sy, 0, coreProj.sx, coreProj.sy, rOuter);
+            g1.addColorStop(0, `rgba(255, 84, 196, ${(0.2 * auraStrength).toFixed(3)})`);
+            g1.addColorStop(0.45, `rgba(88, 212, 255, ${(0.1 * auraStrength).toFixed(3)})`);
+            g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g1;
+            ctx.beginPath();
+            ctx.arc(coreProj.sx, coreProj.sy, rOuter, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        drawList.length = 0;
+
+        let minSX = width, maxSX = 0, minSY = height, maxSY = 0;
+
+        // 1. Ambient drifting letters & micro-hearts
+        const dustFade = smoothstep(0.25, 0.8, t);
+        if (dustFade > 0.01) {
+          for (let i = 0; i < ambientDust.length; i++) {
+            const d = ambientDust[i];
+            const ax = d.x + Math.sin(timeSec * d.speed + d.phase) * 0.24;
+            const ay = d.y + Math.cos(timeSec * d.speed * 0.8 + d.phase) * 0.22;
+            const az = d.z + Math.cos(timeSec * d.speed * 0.7 + d.phase) * 0.24;
+            const proj = project3D(ax, ay, az, cosY, sinY, cosP, sinP, fov, camDist, cx, cy);
+            if (!proj) continue;
+            const twinkle = 0.26 + 0.36 * (0.5 + 0.5 * Math.sin(timeSec * 1.9 + d.phase));
+            drawList.push({
+              cat: 'glyph',
+              sx: proj.sx,
+              sy: proj.sy,
+              depth: proj.depth,
+              size: d.size * (proj.scale / 85),
+              color: d.color,
+              kind: d.kind,
+              char: d.char,
+              alpha: dustFade * twinkle,
+              glow: 0.3
+            });
+          }
+        }
+
+        // 2. Flower particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const appear = smoothstep(p.start - 0.06, p.start + 0.08, t);
+          if (appear <= 0.01) continue;
+
+          const morph = easeOutCubic(smoothstep(p.start, p.end, t));
+          const breathe = t > 0.78 ? Math.sin(timeSec * 1.9 + p.phase) * 0.02 : 0;
+
+          const x = lerp(p.bx, p.tx, morph) * (1 + breathe);
+          const y = lerp(p.by, p.ty, morph) + breathe * 0.35;
+          const z = lerp(p.bz, p.tz, morph) * (1 + breathe);
+
+          const proj = project3D(x, y, z, cosY, sinY, cosP, sinP, fov, camDist, cx, cy);
+          if (!proj) continue;
+
+          if (proj.sx < minSX) minSX = proj.sx;
+          if (proj.sx > maxSX) maxSX = proj.sx;
+          if (proj.sy < minSY) minSY = proj.sy;
+          if (proj.sy > maxSY) maxSY = proj.sy;
+
+          const depthFade = clamp(1.26 - (proj.depth - 4.5) * 0.14, 0.32, 1);
+          const shimmer = 0.84 + 0.16 * Math.sin(timeSec * 2.8 + p.phase);
+
+          drawList.push({
+            cat: 'glyph',
+            sx: proj.sx,
+            sy: proj.sy,
+            depth: proj.depth,
+            size: p.size * (proj.scale / 84),
+            color: p.color,
+            kind: p.kind,
+            char: p.char,
+            alpha: appear * depthFade * shimmer,
+            glow: p.glow * depthFade
+          });
+        }
+
+        if (maxSX > minSX && maxSY > minSY) {
+          flowerBounds.cx = (minSX + maxSX) * 0.5;
+          flowerBounds.cy = (minSY + maxSY) * 0.5;
+          flowerBounds.rx = clamp((maxSX - minSX) * 0.5 + 16, 85, width * 0.34);
+          flowerBounds.ry = clamp((maxSY - minSY) * 0.5 + 16, 110, height * 0.36);
+        }
+
+        // 3. Vector starlight sparkles (NO emojis)
+        for (let i = 0; i < sparkles.length; i++) {
+          const sp = sparkles[i];
+          const progress = smoothstep(sp.start, sp.end, t);
+          if (progress <= 0.01) continue;
+
+          const easeP = easeOutCubic(progress);
+          const drift = t > 0.65 ? Math.sin(timeSec * sp.driftSpeed + sp.phase) * 0.16 : 0;
+          const x = lerp(sp.bx, sp.tx, easeP) + drift;
+          const y = lerp(sp.by, sp.ty, easeP) + Math.cos(timeSec * sp.driftSpeed + sp.phase) * 0.12;
+          const z = lerp(sp.bz, sp.tz, easeP) - drift * 0.6;
+
+          const proj = project3D(x, y, z, cosY, sinY, cosP, sinP, fov, camDist, cx, cy);
+          if (!proj) continue;
+
+          const twinkle = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(timeSec * sp.twinkleSpeed + sp.phase));
+          const burstBoost = 1 + Math.sin(progress * Math.PI) * 0.65;
+
+          drawList.push({
+            cat: 'spark',
+            sx: proj.sx,
+            sy: proj.sy,
+            depth: proj.depth,
+            size: sp.size * (proj.scale / 85) * burstBoost,
+            color: sp.color,
+            isStar: sp.isStar,
+            alpha: clamp(progress * twinkle, 0, 1),
+            rot: timeSec * 0.38 + sp.phase
+          });
+        }
+
+        drawList.sort((a, b) => b.depth - a.depth);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < drawList.length; i++) {
+          const item = drawList[i];
+          if (item.cat === 'spark') {
+            ctx.globalCompositeOperation = 'lighter';
+            if (item.isStar) {
+              drawVectorStar(item.sx, item.sy, item.size, item.color, item.alpha, item.rot);
+            } else {
+              drawGlowingMote(item.sx, item.sy, item.size * 0.34, item.color, item.alpha);
+            }
+            continue;
+          }
+
+          const fontSize = Math.max(6.5, item.size);
+          const colStr = `rgb(${item.color[0]},${item.color[1]},${item.color[2]})`;
+
+          if (item.glow > 0.62 && item.alpha > 0.25) {
+            ctx.globalCompositeOperation = 'lighter';
+            const haloR = fontSize * 1.05;
+            const haloAlpha = item.alpha * item.glow * 0.095;
+            ctx.fillStyle = `rgba(${item.color[0]},${item.color[1]},${item.color[2]},${haloAlpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(item.sx, item.sy, haloR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.globalCompositeOperation = 'lighter';
+          if (item.kind === 'char') {
+            ctx.globalAlpha = Math.min(1, item.alpha * 1.02);
+            ctx.font = `700 ${fontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+            ctx.fillStyle = colStr;
+            ctx.fillText(item.char, item.sx, item.sy);
+          } else {
+            drawMiniHeart(
+              item.sx,
+              item.sy,
+              fontSize * 0.92,
+              item.kind === 'heart_fill',
+              colStr,
+              Math.min(1, item.alpha * 1.02)
+            );
+          }
+        }
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
